@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { chatService, generateSessionTitle, reconcileMessages, compressContent } from '@/lib/chat';
-import type { SessionInfo as BaseSessionInfo, ChatState, Message } from '../../worker/types';
+import type { SessionInfo as BaseSessionInfo, ChatState, Message, ToolCall } from '../../worker/types';
+export type { Message, ToolCall, ChatState } from '../../worker/types';
 const STALE_THRESHOLD = 5 * 60 * 1000; // 5 minutes
 export interface SessionInfo extends BaseSessionInfo {
   tags?: string[];

@@ -6,12 +6,12 @@ import { Composer } from './Composer';
 import { ToolDrawer } from '../ToolDrawer';
 import { SettingsSheet } from '../SettingsSheet';
 import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { assistantService, AppPreferences } from '@/lib/assistant';
 import { chatService } from '@/lib/chat';
 import { Toaster, toast } from 'sonner';
-import type { SessionInfo, Message, ToolCall } from "@/lib/assistant";interface SheetTriggerProps {children?: React.ReactNode;className?: string;style?: React.CSSProperties;[key: string]: unknown;}interface SheetTriggerProps {children?: React.ReactNode;className?: string;style?: React.CSSProperties;[key: string]: unknown;}
+import type { SessionInfo, Message, ToolCall } from '../../worker/types';
 const MemoizedChatWindow = React.memo(ChatWindow);
 export function ChatShell() {
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
@@ -55,7 +55,7 @@ export function ChatShell() {
   useEffect(() => {
     loadSessions();
     setPrefs(assistantService.getPreferences());
-  }, []);
+  }, [loadSessions]);
   useEffect(() => {
     loadMessages();
   }, [loadMessages]);
@@ -85,21 +85,21 @@ export function ChatShell() {
     setIsProcessing(false);
     setStreamingMessage('');
   };
-  const handleNewSession = async () => {
+  const handleNewSession = useCallback(async () => {
     assistantService.newSession();
     setCurrentSessionId(assistantService.getSessionId());
     setMessages([]);
     setIsSidebarOpen(false);
-  };
-  const handleSwitchSession = async (id: string) => {
+  }, []);
+  const handleSwitchSession = useCallback(async (id: string) => {
     const conflicts = await assistantService.switchSession(id);
     if (conflicts > 0) {
       toast.info(`${conflicts} message(s) synced from another device.`);
     }
     setCurrentSessionId(id);
     setIsSidebarOpen(false);
-  };
-  const handleDeleteSession = async (id: string) => {
+  }, []);
+  const handleDeleteSession = useCallback(async (id: string) => {
     const success = await assistantService.deleteSession(id);
     if (success) {
       toast.success('Session deleted.');
@@ -110,8 +110,8 @@ export function ChatShell() {
     } else {
       toast.error('Failed to delete session.');
     }
-  };
-  const handleRenameSession = async (id: string, newTitle: string) => {
+  }, [currentSessionId, handleNewSession, loadSessions]);
+  const handleRenameSession = useCallback(async (id: string, newTitle: string) => {
     const res = await chatService.updateSessionTitle(id, newTitle);
     if (res.success) {
       toast.success("Session renamed");
@@ -119,12 +119,12 @@ export function ChatShell() {
     } else {
       toast.error("Failed to rename session");
     }
-  };
-  const handleUpdateTags = async (id: string, tags: string[]) => {
+  }, [loadSessions]);
+  const handleUpdateTags = useCallback(async (id: string, tags: string[]) => {
     await assistantService.updateSessionTags(id, tags);
     await loadSessions(true);
-  };
-  const handleClearAll = async () => {
+  }, [loadSessions]);
+  const handleClearAll = useCallback(async () => {
     const success = await assistantService.clearAllSessions();
     if (success) {
       toast.success('All sessions cleared.');
@@ -133,8 +133,8 @@ export function ChatShell() {
     } else {
       toast.error('Failed to clear sessions.');
     }
-  };
-  const handleExportSession = async (sessionId: string) => {
+  }, [handleNewSession, loadSessions]);
+  const handleExportSession = useCallback(async (sessionId: string) => {
     const data = await assistantService.exportSession(sessionId);
     if (data) {
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -148,8 +148,8 @@ export function ChatShell() {
     } else {
       toast.error('Failed to export session.');
     }
-  };
-  const handleExportAll = async () => {
+  }, []);
+  const handleExportAll = useCallback(async () => {
     const json = await assistantService.exportAllSessions();
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -159,20 +159,20 @@ export function ChatShell() {
     a.click();
     URL.revokeObjectURL(url);
     toast.success('All sessions exported.');
-  };
-  const handleImport = async (file: File) => {
+  }, []);
+  const handleImport = useCallback(async (file: File) => {
     const content = await file.text();
     const result = await assistantService.importSession(content);
     toast[result.success ? 'success' : 'error'](result.message);
     if (result.success) {
       await loadSessions(true);
     }
-  };
-  const handleShareSession = (sessionId: string) => {
+  }, [loadSessions]);
+  const handleShareSession = useCallback((sessionId: string) => {
     const url = `${window.location.origin}/share/${sessionId}`;
     navigator.clipboard.writeText(url);
     toast.success('Share link copied to clipboard!');
-  };
+  }, []);
   const sessionPanel = useMemo(() =>
   <SessionsPanel
     sessions={sessions}
@@ -188,8 +188,7 @@ export function ChatShell() {
     onImport={handleImport}
     hasUnsavedChanges={hasUnsavedChanges}
     availableTags={prefs.customTags} />,
-
-  [sessions, currentSessionId, hasUnsavedChanges, prefs.customTags]);
+  [sessions, currentSessionId, hasUnsavedChanges, prefs.customTags, handleNewSession, handleSwitchSession, handleDeleteSession, handleRenameSession, handleUpdateTags, handleClearAll, handleExportSession, handleShareSession, handleImport]);
   return (
     <>
       <div className="w-full h-full grid grid-cols-1 md:grid-cols-[280px,1fr]">
@@ -219,14 +218,12 @@ export function ChatShell() {
             isProcessing={isProcessing}
             isLoadingHistory={isLoadingHistory}
             onToolInspect={(tool) => setSelectedTool(tool)} />
-
           <Composer
             input={input}
             setInput={setInput}
             isProcessing={isProcessing}
             onSendMessage={handleSendMessage}
             onSettingsClick={() => setIsSettingsOpen(true)} />
-
         </div>
       </div>
       <SettingsSheet
@@ -237,9 +234,7 @@ export function ChatShell() {
         }}
         onImport={handleImport}
         onExportAll={handleExportAll} />
-
       <ToolDrawer tool={selectedTool} isOpen={!!selectedTool} onClose={() => setSelectedTool(null)} />
       <Toaster richColors position="top-center" />
     </>);
-
 }
