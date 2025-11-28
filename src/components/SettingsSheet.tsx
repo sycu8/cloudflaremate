@@ -21,7 +21,8 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { X } from 'lucide-react';
 import { toast } from 'sonner';
-import { assistantService, AppPreferences, MODELS } from '@/lib/assistant';
+import { assistantService, AppPreferences } from '@/lib/assistant';
+import { MODELS } from '@/lib/chat';
 interface SettingsSheetProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;

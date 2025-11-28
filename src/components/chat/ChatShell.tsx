@@ -8,9 +8,10 @@ import { SettingsSheet } from '../SettingsSheet';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { assistantService, AppPreferences } from '@/lib/assistant';
+import { assistantService, AppPreferences, MODELS } from '@/lib/assistant';
 import { chatService } from '@/lib/chat';
 import { toast } from 'sonner';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { SessionInfo, Message, ToolCall } from "../../../worker/types";
 const MemoizedChatWindow = React.memo(ChatWindow);
 interface ChatShellProps {
@@ -48,6 +49,9 @@ export function ChatShell({ onMessagesUpdate }: ChatShellProps) {
     try {
       const chatState = await assistantService.getMessages();
       setMessages(chatState?.messages || []);
+      if (chatState?.model) {
+        setPrefs(p => ({ ...p, defaultModel: chatState.model }));
+      }
     } catch (error) {
       toast.error('Failed to load messages for this session.');
       setMessages([]);
@@ -179,6 +183,16 @@ export function ChatShell({ onMessagesUpdate }: ChatShellProps) {
     navigator.clipboard.writeText(url);
     toast.success('Share link copied to clipboard!');
   }, []);
+  const handleModelChange = useCallback(async (modelId: string) => {
+    setPrefs(p => ({ ...p, defaultModel: modelId }));
+    assistantService.savePreferences({ defaultModel: modelId });
+    const res = await chatService.updateModel(modelId);
+    if (res.success) {
+      toast.success(`Model updated to ${MODELS.find(m => m.id === modelId)?.name || modelId}`);
+    } else {
+      toast.error('Failed to update model on the server.');
+    }
+  }, []);
   const sessionPanel = useMemo(() =>
   <SessionsPanel
     sessions={sessions}
@@ -216,6 +230,18 @@ export function ChatShell({ onMessagesUpdate }: ChatShellProps) {
                 <Bot className="w-5 h-5 text-white" />
               </div>
               <h2 className="font-semibold text-lg">WhisperMate</h2>
+            </div>
+            <div className="flex-1 max-w-xs">
+              <Select value={prefs.defaultModel} onValueChange={handleModelChange} disabled={isProcessing}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Select a model" />
+                </SelectTrigger>
+                <SelectContent>
+                  {MODELS.map(model => (
+                    <SelectItem key={model.id} value={model.id}>{model.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </header>
           <MemoizedChatWindow

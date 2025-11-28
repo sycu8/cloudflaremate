@@ -74,7 +74,7 @@ export function Composer({ input, setInput, isProcessing, onSendMessage, onSetti
                         </Button>
                     </TooltipTrigger>
                     <TooltipContent>
-                        <p>Search knowledge base</p>
+                        <p>Search knowledge base (supports GPT-4o, Gemini)</p>
                     </TooltipContent>
                 </Tooltip>
             </TooltipProvider>

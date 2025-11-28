@@ -7,6 +7,8 @@ export interface ChatResponse {
 export const MODELS = [
   { id: 'google-ai-studio/gemini-2.5-flash', name: 'Gemini 2.5 Flash' },
   { id: 'google-ai-studio/gemini-2.5-pro', name: 'Gemini 2.5 Pro' },
+  { id: 'openai/gpt-4o', name: 'GPT-4o' },
+  { id: 'openai/gpt-3.5-turbo', name: 'GPT-3.5 Turbo' },
   { id: 'google-ai-studio/gemini-2.0-flash', name: 'Gemini 2.0 Flash' },
 ];
 class ChatService {
@@ -183,7 +185,7 @@ export const generateSessionTitle = (firstUserMessage?: string): string => {
   const truncated = cleanMessage.length > 40
     ? cleanMessage.slice(0, 37) + '...'
     : cleanMessage;
-  return `${truncated} �� ${dateTime}`;
+  return `${truncated} • ${dateTime}`;
 };
 export const renderToolCall = (toolCall: ToolCall): string => {
   const result = toolCall.result as WeatherResult | MCPResult | ErrorResult | undefined;
