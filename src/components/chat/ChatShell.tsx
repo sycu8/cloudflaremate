@@ -51,9 +51,14 @@ export function ChatShell({ onMessagesUpdate }: ChatShellProps) {
     setIsLoadingHistory(true);
     try {
       const chatState = await assistantService.getMessages();
-      setMessages(chatState?.messages || []);
-      if (chatState?.model) {
-        setPrefs(p => ({ ...p, defaultModel: chatState.model }));
+      if (chatState === null) {
+        toast.error('Session load failed—starting fresh.');
+        setMessages([]);
+      } else {
+        setMessages(chatState.messages || []);
+        if (chatState.model) {
+          setPrefs(p => ({ ...p, defaultModel: chatState.model }));
+        }
       }
     } catch (error) {
       toast.error('Failed to load messages for this session.');
@@ -88,9 +93,14 @@ export function ChatShell({ onMessagesUpdate }: ChatShellProps) {
       onChunk: prefs.useStreaming ? (chunk) => setStreamingMessage((prev) => prev + chunk) : () => {}
     });
     if (!result.success) {
-      toast.error(result.error || 'Failed to get a response.');
-      setMessages(currentMessages);
+      let errorMessage = result.error || 'Failed to get a response.';
+      if (errorMessage.toLowerCase().includes('gateway')) {
+        errorMessage += ' Please retry later.';
+      }
+      toast.error(errorMessage);
+      setMessages(currentMessages); // Revert optimistic update
     }
+    // Always reload state from server to ensure consistency
     await loadMessages();
     await loadSessions(true);
     setIsProcessing(false);
@@ -187,11 +197,17 @@ export function ChatShell({ onMessagesUpdate }: ChatShellProps) {
   const handleModelChange = useCallback(async (modelId: string) => {
     setPrefs(p => ({ ...p, defaultModel: modelId }));
     assistantService.savePreferences({ defaultModel: modelId });
-    const res = await chatService.updateModel(modelId);
-    if (res.success) {
-      toast.success(`Model updated to ${MODELS.find(m => m.id === modelId)?.name || modelId}`);
-    } else {
-      toast.error('Failed to update model on the server.');
+    try {
+      const res = await chatService.updateModel(modelId);
+      if (res.success) {
+        toast.success(`Model updated to ${MODELS.find(m => m.id === modelId)?.name || modelId}`);
+      } else {
+        throw new Error(res.error || 'Unknown error');
+      }
+    } catch (error) {
+      toast.error('Model switch failed. The server may be busy; falling back to previous model.');
+      // Revert preference on failure
+      setPrefs(assistantService.getPreferences());
     }
   }, []);
   const handleSidebarOpenChange = (open: boolean) => {
