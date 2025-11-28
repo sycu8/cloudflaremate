@@ -11,7 +11,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { assistantService, AppPreferences } from '@/lib/assistant';
 import { chatService } from '@/lib/chat';
 import { Toaster, toast } from 'sonner';
-import type { SessionInfo, Message, ToolCall } from "@/lib/assistant";
+import type { SessionInfo, Message, ToolCall } from "@/lib/assistant";interface SheetTriggerProps {children?: React.ReactNode;className?: string;style?: React.CSSProperties;[key: string]: unknown;}interface SheetTriggerProps {children?: React.ReactNode;className?: string;style?: React.CSSProperties;[key: string]: unknown;}
 const MemoizedChatWindow = React.memo(ChatWindow);
 export function ChatShell() {
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
@@ -69,12 +69,12 @@ export function ChatShell() {
     setStreamingMessage('');
     const currentMessages = messages;
     const userMessage: Message = { id: crypto.randomUUID(), role: 'user', content: messageContent, timestamp: Date.now() };
-    setMessages(prev => [...prev, userMessage]);
+    setMessages((prev) => [...prev, userMessage]);
     const result = await assistantService.sendMessage({
       message: messageContent,
       model: prefs.defaultModel,
       currentMessages,
-      onChunk: prefs.useStreaming ? (chunk) => setStreamingMessage((prev) => prev + chunk) : () => {},
+      onChunk: prefs.useStreaming ? (chunk) => setStreamingMessage((prev) => prev + chunk) : () => {}
     });
     if (!result.success) {
       toast.error(result.error || 'Failed to get a response.');
@@ -94,7 +94,7 @@ export function ChatShell() {
   const handleSwitchSession = async (id: string) => {
     const conflicts = await assistantService.switchSession(id);
     if (conflicts > 0) {
-        toast.info(`${conflicts} message(s) synced from another device.`);
+      toast.info(`${conflicts} message(s) synced from another device.`);
     }
     setCurrentSessionId(id);
     setIsSidebarOpen(false);
@@ -141,7 +141,7 @@ export function ChatShell() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${(data.title as string) || 'session'}.json`;
+      a.download = `${data.title as string || 'session'}.json`;
       a.click();
       URL.revokeObjectURL(url);
       toast.success('Session exported.');
@@ -165,7 +165,7 @@ export function ChatShell() {
     const result = await assistantService.importSession(content);
     toast[result.success ? 'success' : 'error'](result.message);
     if (result.success) {
-        await loadSessions(true);
+      await loadSessions(true);
     }
   };
   const handleShareSession = (sessionId: string) => {
@@ -173,23 +173,23 @@ export function ChatShell() {
     navigator.clipboard.writeText(url);
     toast.success('Share link copied to clipboard!');
   };
-  const sessionPanel = useMemo(() => (
-    <SessionsPanel
-      sessions={sessions}
-      currentSessionId={currentSessionId}
-      onNewSession={handleNewSession}
-      onSwitchSession={handleSwitchSession}
-      onDeleteSession={handleDeleteSession}
-      onRenameSession={handleRenameSession}
-      onUpdateTags={handleUpdateTags}
-      onClearAll={handleClearAll}
-      onExportSession={handleExportSession}
-      onShareSession={handleShareSession}
-      onImport={handleImport}
-      hasUnsavedChanges={hasUnsavedChanges}
-      availableTags={prefs.customTags}
-    />
-  ), [sessions, currentSessionId, hasUnsavedChanges, prefs.customTags]);
+  const sessionPanel = useMemo(() =>
+  <SessionsPanel
+    sessions={sessions}
+    currentSessionId={currentSessionId}
+    onNewSession={handleNewSession}
+    onSwitchSession={handleSwitchSession}
+    onDeleteSession={handleDeleteSession}
+    onRenameSession={handleRenameSession}
+    onUpdateTags={handleUpdateTags}
+    onClearAll={handleClearAll}
+    onExportSession={handleExportSession}
+    onShareSession={handleShareSession}
+    onImport={handleImport}
+    hasUnsavedChanges={hasUnsavedChanges}
+    availableTags={prefs.customTags} />,
+
+  [sessions, currentSessionId, hasUnsavedChanges, prefs.customTags]);
   return (
     <>
       <div className="w-full h-full grid grid-cols-1 md:grid-cols-[280px,1fr]">
@@ -197,8 +197,8 @@ export function ChatShell() {
         <div className="flex flex-col h-full bg-background">
           <header className="p-4 border-b flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              {isMobile && (
-                <Sheet open={isSidebarOpen} onOpenChange={setIsSidebarOpen}>
+              {isMobile &&
+              <Sheet open={isSidebarOpen} onOpenChange={setIsSidebarOpen}>
                   <SheetTrigger asChild>
                     <Button variant="ghost" size="icon"><Menu className="w-5 h-5" /></Button>
                   </SheetTrigger>
@@ -206,7 +206,7 @@ export function ChatShell() {
                     {sessionPanel}
                   </SheetContent>
                 </Sheet>
-              )}
+              }
               <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[rgb(248,128,24)] to-[rgb(99,102,241)] flex items-center justify-center">
                 <Bot className="w-5 h-5 text-white" />
               </div>
@@ -218,15 +218,15 @@ export function ChatShell() {
             streamingMessage={streamingMessage}
             isProcessing={isProcessing}
             isLoadingHistory={isLoadingHistory}
-            onToolInspect={(tool) => setSelectedTool(tool)}
-          />
+            onToolInspect={(tool) => setSelectedTool(tool)} />
+
           <Composer
             input={input}
             setInput={setInput}
             isProcessing={isProcessing}
             onSendMessage={handleSendMessage}
-            onSettingsClick={() => setIsSettingsOpen(true)}
-          />
+            onSettingsClick={() => setIsSettingsOpen(true)} />
+
         </div>
       </div>
       <SettingsSheet
@@ -236,10 +236,10 @@ export function ChatShell() {
           if (!open) setPrefs(assistantService.getPreferences());
         }}
         onImport={handleImport}
-        onExportAll={handleExportAll}
-      />
+        onExportAll={handleExportAll} />
+
       <ToolDrawer tool={selectedTool} isOpen={!!selectedTool} onClose={() => setSelectedTool(null)} />
       <Toaster richColors position="top-center" />
-    </>
-  );
+    </>);
+
 }
