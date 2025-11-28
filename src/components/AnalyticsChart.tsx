@@ -1,17 +1,21 @@
 import React, { useState, useEffect, useRef, Suspense } from 'react';
-import { motion } from 'framer-motion';
-import { useInView } from 'framer-motion';
+import { motion, useInView } from 'framer-motion';
 import { assistantService } from '@/lib/assistant';
 import type { SessionInfo } from '../../worker/types';
 import { Skeleton } from '@/components/ui/skeleton';
-const RechartsBarChart = React.lazy(() =>
-  import('recharts').then(module => ({
-    default: ({ BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell }: any) => (
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={module.data} margin={{ top: 5, right: 5, left: -25, bottom: 5 }}>
-          <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false} />
-          <YAxis stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false} />
-          <Tooltip
+interface ChartData {
+  name: string;
+  messages: number;
+}
+const COLORS = ['hsl(var(--primary))', 'hsl(24, 94%, 50%)', 'hsl(246, 76%, 60%)'];
+const LazyChart = React.lazy(() =>
+  import('recharts').then(recharts => {
+    const ChartComponent = ({ data, colors }: { data: ChartData[], colors: string[] }) => (
+      <recharts.ResponsiveContainer width="100%" height={120}>
+        <recharts.BarChart data={data} margin={{ top: 5, right: 5, left: -25, bottom: 5 }}>
+          <recharts.XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false} />
+          <recharts.YAxis stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false} />
+          <recharts.Tooltip
             cursor={{ fill: 'hsl(var(--accent))' }}
             contentStyle={{
               background: 'hsl(var(--background))',
@@ -19,21 +23,17 @@ const RechartsBarChart = React.lazy(() =>
               borderRadius: 'var(--radius)',
             }}
           />
-          <Bar dataKey="messages" radius={[4, 4, 0, 0]}>
-            {module.data.map((entry: any, index: number) => (
-              <Cell key={`cell-${index}`} fill={module.colors[index % module.colors.length]} />
+          <recharts.Bar dataKey="messages" radius={[4, 4, 0, 0]}>
+            {data.map((entry, index) => (
+              <recharts.Cell key={`cell-${index}`} fill={colors[index % colors.length]} />
             ))}
-          </Bar>
-        </BarChart>
-      </ResponsiveContainer>
-    )
-  }))
+          </recharts.Bar>
+        </recharts.BarChart>
+      </recharts.ResponsiveContainer>
+    );
+    return { default: ChartComponent };
+  })
 );
-interface ChartData {
-  name: string;
-  messages: number;
-}
-const COLORS = ['hsl(var(--primary))', 'hsl(24, 94%, 50%)', 'hsl(246, 76%, 60%)'];
 interface AnalyticsChartProps {
   sessions: SessionInfo[];
 }
@@ -79,7 +79,7 @@ export function AnalyticsChart({ sessions }: AnalyticsChartProps) {
       <Suspense fallback={<Skeleton className="h-full w-full" />}>
         {loading && <Skeleton className="h-full w-full" />}
         {!loading && data.length > 0 && (
-          <RechartsBarChart BarChart={require('recharts').BarChart} Bar={require('recharts').Bar} XAxis={require('recharts').XAxis} YAxis={require('recharts').YAxis} Tooltip={require('recharts').Tooltip} ResponsiveContainer={require('recharts').ResponsiveContainer} Cell={require('recharts').Cell} data={data} colors={COLORS} />
+          <LazyChart data={data} colors={COLORS} />
         )}
       </Suspense>
     </motion.div>

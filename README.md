@@ -1,13 +1,13 @@
-# WhisperMate
+# CloudflareMate
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/cloudflare/workers-sdk/tree/main/templates/vite-cf-agents-runner)
-WhisperMate is a polished, minimal AI assistant designed for users to ask questions about the owner's ChatGPT knowledge, Cloudflare-specific expertise, and other integrated knowledge sources. It features a single-page, mobile-first React application built with Vite, running on Cloudflare Workers and Agents, with Durable Objects for conversation persistence. The app leverages existing ChatAgent and AppController endpoints to deliver a visually exceptional, accessible, and delightful user interface using shadcn/ui components and Tailwind CSS.
+CloudflareMate is a polished, minimal AI assistant designed for users to ask questions about Cloudflare-specific knowledge, Workers, Agents, and other integrated expertise. It features a single-page, mobile-first React application built with Vite, running on Cloudflare Workers and Agents, with Durable Objects for conversation persistence. The app leverages existing ChatAgent and AppController endpoints to deliver a visually exceptional, accessible, and delightful user interface using shadcn/ui components and Tailwind CSS.
 ## Key Features
 - **Elegant Conversational Interface**: A beautiful, responsive single-page application with a hero section, session sidebar, main chat column, and composer.
 - **Advanced Session Management**: Create, switch, rename, and delete chat sessions.
 - **Data Portability**: Export individual sessions or all sessions as a JSON file. Import sessions from a file with conflict resolution.
-- **Session Tagging**: Organize conversations with customizable tags (e.g., 'Cloudflare', 'Development').
+- **Session Tagging**: Organize conversations with customizable tags (e.g., 'Cloudflare', 'Workers', 'AI Gateway').
 - **Streaming Responses**: Real-time AI replies with a live typing effect for a dynamic user experience.
-- **Tool Integration**: Displays results from tools like web search and weather with expandable, inspectable details.
+- **Tool Integration**: Displays results from tools like web search with expandable, inspectable details.
 - **User Preferences**: Customize the default AI model, toggle streaming, and manage custom tags.
 - **Usage Awareness**: A clear notice in the footer regarding shared AI request limits to manage user expectations.
 - **Responsive & Accessible**: Designed mobile-first, ensuring a seamless experience on any device, with a focus on accessibility.
@@ -16,7 +16,7 @@ WhisperMate is a polished, minimal AI assistant designed for users to ask questi
 - **Backend**: Cloudflare Workers, Hono, Cloudflare Agents SDK (Durable Objects), OpenAI SDK (via Cloudflare AI Gateway), MCP SDK.
 - **Development**: TypeScript, ESLint, Bun.
 ## Multi-Model Support
-WhisperMate connects to various AI models through the **Cloudflare AI Gateway**. This allows you to seamlessly switch between different providers and models, such as:
+CloudflareMate connects to various AI models through the **Cloudflare AI Gateway**. This allows you to seamlessly switch between different providers and models, such as:
 - **Google Gemini**: `gemini-2.5-flash`, `gemini-2.5-pro`
 - **OpenAI**: `gpt-4o`, `gpt-3.5-turbo`
 The model can be selected from the dropdown menu in the chat header. The application routes requests to the appropriate model via the AI Gateway, which handles authentication and provider specifics on the server side.
@@ -29,7 +29,7 @@ The model can be selected from the dropdown menu in the chat header. The applica
 1.  **Clone the repository:**
     ```bash
     git clone <repository-url>
-    cd whispermate
+    cd cloudflaremate
     ```
 2.  **Install dependencies:**
     ```bash
@@ -40,7 +40,7 @@ The model can be selected from the dropdown menu in the chat header. The applica
     ```ini
     # .dev.vars
     CF_AI_BASE_URL="https://gateway.ai.cloudflare.com/v1/YOUR_ACCOUNT_ID/YOUR_GATEWAY_ID/openai"
-    CF_AI_API_KEY="YOUR_CLOUDFLARE_API_KEY"
+    CF_AI_API_KEY="YOUR_CLOUFLARE_API_KEY"
     # Optional, for web_search tool
     SERPAPI_KEY="YOUR_SERPAPI_KEY"
     ```

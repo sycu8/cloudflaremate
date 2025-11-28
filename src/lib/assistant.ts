@@ -3,7 +3,7 @@ import { chatService, generateSessionTitle, reconcileMessages, compressContent }
 import type { SessionInfo as BaseSessionInfo, ChatState, Message, ToolCall } from '../../worker/types';
 export type { Message, ToolCall, ChatState } from '../../worker/types';
 const STALE_THRESHOLD = 5 * 60 * 1000; // 5 minutes
-const OFFLINE_QUEUE_KEY = 'whispermate-offline-queue';
+const OFFLINE_QUEUE_KEY = 'cloudflaremate-offline-queue';
 export interface SessionInfo extends BaseSessionInfo {
   tags?: string[];
 }
@@ -35,7 +35,7 @@ class AssistantService {
   private preferences: AppPreferences = {
     defaultModel: 'google-ai-studio/gemini-2.5-flash',
     useStreaming: true,
-    customTags: ['Cloudflare', 'ChatGPT', 'Development'],
+    customTags: ['Cloudflare', 'Workers', 'AI Gateway'],
   };
   constructor() {
     this.loadPreferences();
@@ -45,7 +45,7 @@ class AssistantService {
   }
   private loadPreferences() {
     try {
-      const storedPrefs = localStorage.getItem('whispermate-prefs');
+      const storedPrefs = localStorage.getItem('cloudflaremate-prefs');
       if (storedPrefs) {
         this.preferences = { ...this.preferences, ...JSON.parse(storedPrefs) };
       }
@@ -59,7 +59,7 @@ class AssistantService {
   public savePreferences(prefs: Partial<AppPreferences>) {
     this.preferences = { ...this.preferences, ...prefs };
     try {
-      localStorage.setItem('whispermate-prefs', JSON.stringify(this.preferences));
+      localStorage.setItem('cloudflaremate-prefs', JSON.stringify(this.preferences));
     } catch (e) {
       console.warn('Could not save preferences', e);
     }
@@ -316,7 +316,7 @@ class AssistantService {
         return { success: false, message: `Invalid format: ${result.error.message}` };
       }
       const imported = result.data;
-      if (imported.model && !MODELS.some(m => m.id === imported.model)) {
+      if (imported.model && !MODELS.some(m => m.id === imported.model || m.id.includes(imported.model))) {
         return { success: false, message: `Model "${imported.model}" is not supported.` };
       }
       const existing = await chatService.listSessions().then(res => res.data?.find(s => s.id === imported.id));

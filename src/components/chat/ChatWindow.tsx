@@ -107,8 +107,8 @@ export function ChatWindow({ messages, streamingMessage, isProcessing, isLoading
       ) : messages.length === 0 && !isProcessing ? (
         <div className="text-center text-muted-foreground pt-16 animate-fade-in">
           <MessageSquare className="w-16 h-16 mx-auto mb-4 opacity-20" />
-          <p className="font-semibold text-foreground">Welcome to WhisperMate</p>
-          <p className="text-sm">Ask about Cloudflare Workers updates, or start a new conversation.</p>
+          <p className="font-semibold text-foreground">Welcome to CloudflareMate</p>
+          <p className="text-sm">Ask about Cloudflare Workers, or start a new conversation.</p>
         </div>
       ) : (
         messages.map((msg) => <MessageBubble key={msg.id} msg={msg} onToolInspect={onToolInspect} />)

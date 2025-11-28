@@ -44,9 +44,14 @@ export function SettingsSheet({ isOpen, onOpenChange, onImport, onExportAll }: S
     onOpenChange(false);
   };
   const handleAddTag = () => {
-    if (newTag && !prefs.customTags.includes(newTag)) {
-      setPrefs(p => ({ ...p, customTags: [...p.customTags, newTag] }));
+    const trimmedTag = newTag.trim();
+    if (trimmedTag && !prefs.customTags.includes(trimmedTag) && trimmedTag.length <= 20) {
+      setPrefs(p => ({ ...p, customTags: [...p.customTags, trimmedTag] }));
       setNewTag('');
+    } else if (trimmedTag.length > 20) {
+      toast.error("Tag can't be longer than 20 characters.");
+    } else if (prefs.customTags.includes(trimmedTag)) {
+      toast.warning("Tag already exists.");
     }
   };
   const handleRemoveTag = (tagToRemove: string) => {
@@ -63,7 +68,7 @@ export function SettingsSheet({ isOpen, onOpenChange, onImport, onExportAll }: S
     <Sheet open={isOpen} onOpenChange={onOpenChange}>
       <SheetContent>
         <SheetHeader>
-          <SheetTitle>Application Settings</SheetTitle>
+          <SheetTitle>CloudflareMate Settings</SheetTitle>
           <SheetDescription>
             Manage your preferences and session data.
           </SheetDescription>

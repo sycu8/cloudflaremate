@@ -45,7 +45,7 @@ export function Composer({ input, setInput, isProcessing, onSendMessage, onSetti
     }
   }, [input]);
   const handleKnowledgeSearch = () => {
-    const prefix = "Search across my knowledge on Cloudflare and ChatGPT: ";
+    const prefix = "Search Cloudflare knowledge: ";
     if (!input.startsWith(prefix)) {
         setInput(prefix + input);
     }
@@ -59,7 +59,7 @@ export function Composer({ input, setInput, isProcessing, onSendMessage, onSetti
           value={input}
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
-          placeholder="Ask about Cloudflare, ChatGPT knowledge, or anything..."
+          placeholder="Ask about Cloudflare Workers, AI Gateway, or expertise..."
           className="flex-1 min-h-[44px] max-h-48 resize-none pr-24 py-3 pl-12 bg-secondary border-input"
           rows={1}
           disabled={isProcessing}

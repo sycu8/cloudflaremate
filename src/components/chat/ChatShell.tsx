@@ -166,7 +166,7 @@ export function ChatShell({ onMessagesUpdate }: ChatShellProps) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `whispermate_sessions_${new Date().toISOString()}.json`;
+    a.download = `cloudflaremate_sessions_${new Date().toISOString()}.json`;
     a.click();
     URL.revokeObjectURL(url);
     toast.success('All sessions exported.');
@@ -234,7 +234,7 @@ export function ChatShell({ onMessagesUpdate }: ChatShellProps) {
               <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[rgb(248,128,24)] to-[rgb(99,102,241)] flex items-center justify-center">
                 <Bot className="w-5 h-5 text-white" />
               </div>
-              <h2 className="font-semibold text-lg">WhisperMate</h2>
+              <h2 className="font-semibold text-lg">CloudflareMate</h2>
             </div>
             <div className="flex-1 max-w-xs">
               <Select value={prefs.defaultModel} onValueChange={handleModelChange} disabled={isProcessing}>
