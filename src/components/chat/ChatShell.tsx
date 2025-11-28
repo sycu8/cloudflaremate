@@ -10,10 +10,13 @@ import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { assistantService, AppPreferences } from '@/lib/assistant';
 import { chatService } from '@/lib/chat';
-import { Toaster, toast } from 'sonner';
+import { toast } from 'sonner';
 import type { SessionInfo, Message, ToolCall } from "../../../worker/types";
 const MemoizedChatWindow = React.memo(ChatWindow);
-export function ChatShell() {
+interface ChatShellProps {
+  onMessagesUpdate?: (messages: Message[]) => void;
+}
+export function ChatShell({ onMessagesUpdate }: ChatShellProps) {
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(assistantService.getSessionId());
   const [messages, setMessages] = useState<Message[]>([]);
@@ -60,9 +63,12 @@ export function ChatShell() {
     loadMessages();
   }, [loadMessages]);
   useEffect(() => {
+    if (onMessagesUpdate) {
+      onMessagesUpdate(messages);
+    }
     const isUnsaved = messages.length > 0 && currentSessionId != null && !sessions.some((s) => s.id === currentSessionId);
     setHasUnsavedChanges(isUnsaved);
-  }, [messages, sessions, currentSessionId]);
+  }, [messages, sessions, currentSessionId, onMessagesUpdate]);
   const handleSendMessage = async (messageContent: string) => {
     setInput('');
     setIsProcessing(true);
@@ -141,7 +147,7 @@ export function ChatShell() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${data.title as string || 'session'}.json`;
+      a.download = `${(data.title as string) || 'session'}.json`;
       a.click();
       URL.revokeObjectURL(url);
       toast.success('Session exported.');
@@ -235,6 +241,6 @@ export function ChatShell() {
         onImport={handleImport}
         onExportAll={handleExportAll} />
       <ToolDrawer tool={selectedTool} isOpen={!!selectedTool} onClose={() => setSelectedTool(null)} />
-      <Toaster richColors position="top-center" />
-    </>);
+    </>
+  );
 }
