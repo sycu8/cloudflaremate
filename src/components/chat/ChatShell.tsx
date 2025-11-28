@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Bot, Menu, X } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Bot, Menu } from 'lucide-react';
 import { SessionsPanel } from './SessionsPanel';
 import { ChatWindow } from './ChatWindow';
 import { Composer } from './Composer';
+import { ToolDrawer } from '../ToolDrawer';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import {
@@ -10,16 +11,16 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue } from
-"@/components/ui/select";
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { useIsMobile } from '@/hooks/use-mobile';
-import { assistantService } from '@/lib/assistant';
-import { MODELS } from '@/lib/chat';
+import { assistantService, MODELS } from '@/lib/assistant';
+import { chatService } from '@/lib/chat';
 import { Toaster, toast } from 'sonner';
-import type { SessionInfo, Message } from "../../../worker/types";const chatService = { _stub: true, init: (...args: unknown[]): void => {console.warn('chatService.init not implemented', args);}, getValue: <T = unknown,>(key: string): T | undefined => {console.warn('chatService.getValue not implemented', key);return undefined;}, setValue: <T = unknown,>(key: string, value: T): void => {console.warn('chatService.setValue not implemented', key, value);}
-} as const;export function ChatShell() {
+import type { SessionInfo, Message, ToolCall } from "../../../worker/types";
+export function ChatShell() {
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(assistantService.getSessionId());
   const [messages, setMessages] = useState<Message[]>([]);
@@ -30,11 +31,10 @@ import type { SessionInfo, Message } from "../../../worker/types";const chatServ
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-
+  const [selectedTool, setSelectedTool] = useState<ToolCall | null>(null);
   const [model, setModel] = useState(MODELS[0].id);
   const [useStreaming, setUseStreaming] = useState(true);
   const isMobile = useIsMobile();
-  const composerInputRef = useRef<HTMLTextAreaElement>(null);
   const loadSessions = useCallback(async (forceRefresh = false) => {
     try {
       const sessionList = await assistantService.listSessions(forceRefresh);
@@ -75,23 +75,18 @@ import type { SessionInfo, Message } from "../../../worker/types";const chatServ
     setInput('');
     setIsProcessing(true);
     setStreamingMessage('');
-    const userMessage: Message = {
-      id: crypto.randomUUID(),
-      role: 'user',
-      content: messageContent,
-      timestamp: Date.now()
-    };
-    const newMessages = [...messages, userMessage];
-    setMessages(newMessages);
+    const currentMessages = messages;
+    const userMessage: Message = { id: crypto.randomUUID(), role: 'user', content: messageContent, timestamp: Date.now() };
+    setMessages(prev => [...prev, userMessage]);
     const result = await assistantService.sendMessage({
       message: messageContent,
       model,
-      currentMessages: messages,
-      onChunk: useStreaming ? (chunk) => setStreamingMessage((prev) => prev + chunk) : () => {}
+      currentMessages,
+      onChunk: useStreaming ? (chunk) => setStreamingMessage((prev) => prev + chunk) : () => {},
     });
     if (!result.success) {
       toast.error(result.error || 'Failed to get a response.');
-      setMessages(messages);
+      setMessages(currentMessages); // Revert optimistic update
     }
     await loadMessages();
     await loadSessions(true);
@@ -114,7 +109,7 @@ import type { SessionInfo, Message } from "../../../worker/types";const chatServ
     if (success) {
       toast.success('Session deleted.');
       if (id === currentSessionId) {
-        handleNewSession();
+        await handleNewSession();
       }
       await loadSessions(true);
     } else {
@@ -134,24 +129,48 @@ import type { SessionInfo, Message } from "../../../worker/types";const chatServ
     const success = await assistantService.clearAllSessions();
     if (success) {
       toast.success('All sessions cleared.');
-      handleNewSession();
+      await handleNewSession();
       await loadSessions(true);
     } else {
       toast.error('Failed to clear sessions.');
     }
   };
-  const sessionPanel =
-  <SessionsPanel
-    sessions={sessions}
-    currentSessionId={currentSessionId}
-    onNewSession={handleNewSession}
-    onSwitchSession={handleSwitchSession}
-    onDeleteSession={handleDeleteSession}
-    onRenameSession={handleRenameSession}
-    onClearAll={handleClearAll}
-    hasUnsavedChanges={hasUnsavedChanges} />;
-
-
+  const handleExportSession = async (sessionId: string) => {
+    const data = await assistantService.exportData(sessionId);
+    if (data) {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${data.title || 'session'}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success('Session exported.');
+    } else {
+      toast.error('Failed to export session.');
+    }
+  };
+  const handleShareSession = (sessionId: string) => {
+    const url = `${window.location.origin}/share/${sessionId}`;
+    navigator.clipboard.writeText(url);
+    toast.success('Share link copied to clipboard!');
+  };
+  const sessionPanel = (
+    <SessionsPanel
+      sessions={sessions}
+      currentSessionId={currentSessionId}
+      onNewSession={handleNewSession}
+      onSwitchSession={handleSwitchSession}
+      onDeleteSession={handleDeleteSession}
+      onRenameSession={handleRenameSession}
+      onClearAll={handleClearAll}
+      onExportSession={handleExportSession}
+      onShareSession={handleShareSession}
+      hasUnsavedChanges={hasUnsavedChanges}
+    />
+  );
   return (
     <>
       <div className="w-full h-full grid grid-cols-1 md:grid-cols-[280px,1fr]">
@@ -159,8 +178,8 @@ import type { SessionInfo, Message } from "../../../worker/types";const chatServ
         <div className="flex flex-col h-full bg-background">
           <header className="p-4 border-b flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              {isMobile &&
-              <Sheet open={isSidebarOpen} onOpenChange={setIsSidebarOpen}>
+              {isMobile && (
+                <Sheet open={isSidebarOpen} onOpenChange={setIsSidebarOpen}>
                   <SheetTrigger asChild>
                     <Button variant="ghost" size="icon"><Menu className="w-5 h-5" /></Button>
                   </SheetTrigger>
@@ -168,7 +187,7 @@ import type { SessionInfo, Message } from "../../../worker/types";const chatServ
                     {sessionPanel}
                   </SheetContent>
                 </Sheet>
-              }
+              )}
               <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[rgb(248,128,24)] to-[rgb(99,102,241)] flex items-center justify-center">
                 <Bot className="w-5 h-5 text-white" />
               </div>
@@ -179,15 +198,16 @@ import type { SessionInfo, Message } from "../../../worker/types";const chatServ
             messages={messages}
             streamingMessage={streamingMessage}
             isProcessing={isProcessing}
-            isLoadingHistory={isLoadingHistory} />
-
+            isLoadingHistory={isLoadingHistory}
+            onToolInspect={(tool) => setSelectedTool(tool)}
+          />
           <Composer
             input={input}
             setInput={setInput}
             isProcessing={isProcessing}
             onSendMessage={handleSendMessage}
-            onSettingsClick={() => setIsSettingsOpen(true)} />
-
+            onSettingsClick={() => setIsSettingsOpen(true)}
+          />
         </div>
       </div>
       <Sheet open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
@@ -212,13 +232,14 @@ import type { SessionInfo, Message } from "../../../worker/types";const chatServ
               <Switch
                 id="streaming-mode"
                 checked={useStreaming}
-                onCheckedChange={setUseStreaming} />
-
+                onCheckedChange={setUseStreaming}
+              />
             </div>
           </div>
         </SheetContent>
       </Sheet>
-      <Toaster richColors />
-    </>);
-
+      <ToolDrawer tool={selectedTool} isOpen={!!selectedTool} onClose={() => setSelectedTool(null)} />
+      <Toaster richColors position="top-center" />
+    </>
+  );
 }

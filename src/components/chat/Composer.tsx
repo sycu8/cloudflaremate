@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from 'react';
-import { SendHorizonal, Settings2 } from 'lucide-react';
+import { SendHorizonal, Settings2, BrainCircuit } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -7,7 +7,8 @@ import {
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from "@/components/ui/tooltip"
+} from "@/components/ui/tooltip";
+import { toast } from 'sonner';
 interface ComposerProps {
   input: string;
   setInput: (value: string) => void;
@@ -28,28 +29,56 @@ export function Composer({ input, setInput, isProcessing, onSendMessage, onSetti
       handleSubmit(e);
     }
   };
+  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const value = e.target.value;
+    if (value.length > 4500 && value.length < 4510) {
+        toast.warning("You're approaching the message character limit.");
+    }
+    setInput(value);
+  }
   useEffect(() => {
     const textarea = textareaRef.current;
     if (textarea) {
       textarea.style.height = 'auto';
       const scrollHeight = textarea.scrollHeight;
-      textarea.style.height = `${scrollHeight}px`;
+      textarea.style.height = `${Math.min(scrollHeight, 192)}px`; // max-h-48
     }
   }, [input]);
+  const handleKnowledgeSearch = () => {
+    const prefix = "Search across my knowledge on Cloudflare and ChatGPT: ";
+    if (!input.startsWith(prefix)) {
+        setInput(prefix + input);
+    }
+    textareaRef.current?.focus();
+  }
   return (
     <form onSubmit={handleSubmit} className="p-4 border-t bg-background">
       <div className="relative">
         <Textarea
           ref={textareaRef}
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={handleInputChange}
           onKeyDown={handleKeyDown}
-          placeholder="Ask me anything..."
-          className="flex-1 min-h-[44px] max-h-48 resize-none pr-24 py-3 pl-4 bg-secondary border-input"
+          placeholder="Ask about Cloudflare, ChatGPT knowledge, or anything..."
+          className="flex-1 min-h-[44px] max-h-48 resize-none pr-24 py-3 pl-12 bg-secondary border-input"
           rows={1}
           disabled={isProcessing}
           maxLength={5000}
         />
+        <div className="absolute left-2 top-1/2 -translate-y-1/2">
+            <TooltipProvider>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Button type="button" variant="ghost" size="icon" onClick={handleKnowledgeSearch} disabled={isProcessing}>
+                            <BrainCircuit className="w-5 h-5" />
+                        </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                        <p>Search knowledge base</p>
+                    </TooltipContent>
+                </Tooltip>
+            </TooltipProvider>
+        </div>
         <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
           <TooltipProvider>
             <Tooltip>
