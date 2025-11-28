@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, Suspense, startTransition } from 'react';
 import { Bot, Menu } from 'lucide-react';
 import { ChatWindow } from './ChatWindow';
 import { Composer } from './Composer';
@@ -194,6 +194,21 @@ export function ChatShell({ onMessagesUpdate }: ChatShellProps) {
       toast.error('Failed to update model on the server.');
     }
   }, []);
+  const handleSidebarOpenChange = (open: boolean) => {
+    if (open) {
+      startTransition(() => {
+        setIsSidebarOpen(true);
+      });
+    } else {
+      setIsSidebarOpen(false);
+    }
+  };
+  const sessionPanelFallback = (
+    <div className="p-4 space-y-4">
+      <Skeleton className="h-32 w-full mb-2" />
+      <div className="text-sm text-muted-foreground">Loading sessions...</div>
+    </div>
+  );
   const sessionPanel = useMemo(() =>
     <SessionsPanel
       sessions={sessions}
@@ -215,17 +230,17 @@ export function ChatShell({ onMessagesUpdate }: ChatShellProps) {
   return (
     <>
       <div className="w-full h-full grid grid-cols-1 md:grid-cols-[280px,1fr]">
-        {!isMobile && <div className="min-w-[260px]"><Suspense fallback={<div className="p-4"><Skeleton className="h-full w-full" /></div>}>{sessionPanel}</Suspense></div>}
+        {!isMobile && <div className="min-w-[260px]"><Suspense fallback={sessionPanelFallback}>{sessionPanel}</Suspense></div>}
         <div className="flex flex-col h-full bg-background" aria-busy={isProcessing}>
           <header className="p-4 border-b flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               {isMobile &&
-                <Sheet open={isSidebarOpen} onOpenChange={setIsSidebarOpen}>
+                <Sheet open={isSidebarOpen} onOpenChange={handleSidebarOpenChange}>
                   <SheetTrigger asChild>
                     <Button variant="ghost" size="icon"><Menu className="w-5 h-5" /></Button>
                   </SheetTrigger>
                   <SheetContent side="left" className="p-0 w-[300px]">
-                    <Suspense fallback={<div className="p-4"><Skeleton className="h-full w-full" /></div>}>
+                    <Suspense fallback={sessionPanelFallback}>
                       {sessionPanel}
                     </Suspense>
                   </SheetContent>
