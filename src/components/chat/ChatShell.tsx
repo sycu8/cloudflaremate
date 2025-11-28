@@ -215,7 +215,7 @@ export function ChatShell({ onMessagesUpdate }: ChatShellProps) {
   return (
     <>
       <div className="w-full h-full grid grid-cols-1 md:grid-cols-[280px,1fr]">
-        {!isMobile && <div className="min-w-[260px]">{sessionPanel}</div>}
+        {!isMobile && <div className="min-w-[260px]"><Suspense fallback={<div className="p-4"><Skeleton className="h-full w-full" /></div>}>{sessionPanel}</Suspense></div>}
         <div className="flex flex-col h-full bg-background" aria-busy={isProcessing}>
           <header className="p-4 border-b flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
