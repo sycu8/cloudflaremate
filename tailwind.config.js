@@ -148,7 +148,8 @@ export default {
   			'glow-lg': '0 0 40px -10px rgba(99, 102, 241, 0.3)',
   			primary: '0 0 20px -5px hsl(var(--primary) / 0.4)',
   			glass: '0 8px 32px 0 rgba(31, 38, 135, 0.37)',
-            'glass-2xl': '0 25px 50px -12px rgba(0,0,0,0.25)'
+            'glass-2xl': '0 25px 50px -12px rgba(0,0,0,0.25)',
+            'focus-enhanced': '0 0 0 3px hsl(var(--ring) / 0.5)',
   		},
   		keyframes: {
   			'fade-in': {
@@ -227,9 +228,9 @@ export default {
             }
   		},
   		animation: {
-  			'fade-in': 'fade-in 0.6s ease-out',
-  			'slide-up': 'slide-up 0.4s ease-out',
-  			'scale-in': 'scale-in 0.3s ease-out',
+  			'fade-in': 'fade-in 0.6s cubic-bezier(0.4, 0, 0.2, 1)',
+  			'slide-up': 'slide-up 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
+  			'scale-in': 'scale-in 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
   			shimmer: 'shimmer 2s infinite',
   			glow: 'glow 2s ease-in-out infinite',
   			float: 'float 3s ease-in-out infinite',

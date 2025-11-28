@@ -15,6 +15,11 @@ WhisperMate is a polished, minimal AI assistant designed for users to ask questi
 - **Frontend**: React 18.x, Vite, Tailwind CSS v3, shadcn/ui, Framer Motion, Lucide React, Sonner (toasts), Zustand.
 - **Backend**: Cloudflare Workers, Hono, Cloudflare Agents SDK (Durable Objects), OpenAI SDK (via Cloudflare AI Gateway), MCP SDK.
 - **Development**: TypeScript, ESLint, Bun.
+## Multi-Model Support
+WhisperMate connects to various AI models through the **Cloudflare AI Gateway**. This allows you to seamlessly switch between different providers and models, such as:
+- **Google Gemini**: `gemini-2.5-flash`, `gemini-2.5-pro`
+- **OpenAI**: `gpt-4o`, `gpt-3.5-turbo`
+The model can be selected from the dropdown menu in the chat header. The application routes requests to the appropriate model via the AI Gateway, which handles authentication and provider specifics on the server side.
 ## Quick Start
 ### Prerequisites
 - [Bun](https://bun.sh/) installed.
@@ -55,20 +60,11 @@ The application will be available at `http://localhost:3000`.
 - **Manage Sessions**: Use the sidebar to create, switch, rename, delete, import, or export sessions.
 - **Inspect Tools**: When the AI uses a tool, a badge will appear. Click it to open the Tool Inspector and view detailed inputs and outputs.
 - **Customize Settings**: Click the settings icon in the composer to change the default model, toggle streaming, and manage your custom tags.
-## Development
-### Project Structure
--   `src/`: React frontend application.
-    -   `pages/HomePage.tsx`: The main single-page application component.
-    -   `components/chat/`: Core components for the chat interface (`ChatShell`, `ChatWindow`, etc.).
-    -   `lib/assistant.ts`: High-level client service for managing sessions, preferences, and API calls.
--   `worker/`: Cloudflare Worker backend.
-    -   `agent.ts`: The `ChatAgent` Durable Object for managing conversation state.
-    -   `app-controller.ts`: The `AppController` Durable Object for managing session metadata.
-    -   `userRoutes.ts`: API routes for session management.
-### Troubleshooting
--   **Rate Limiting**: The footer contains a notice about shared AI request capacity. If you encounter throttling, please wait and retry your request later.
--   **Session Persistence**: Sessions are stored in Cloudflare Durable Objects. If you clear your browser's local storage, you will lose session tags, but the conversation history will remain on the server.
--   **Tool Failures**: The `web_search` tool requires a `SERPAPI_KEY`. If not provided, it will fall back to providing a Google search link.
+## Troubleshooting
+-   **Rate Limiting**: The footer contains a notice about shared AI request capacity. If you encounter throttling, please wait and retry your request later. This is a global limit across all users of the AI Gateway.
+-   **Streaming Errors**: Occasionally, a streaming connection may be interrupted. The application will attempt to handle this gracefully, but if a response cuts off, you may need to resubmit your message.
+-   **Model-Specific Behavior**: Different models may have varying levels of performance, tool usage capabilities, and response styles. If you get an unsatisfactory answer, try switching to a different model.
+-   **Session Persistence**: Sessions are stored in Cloudflare Durable Objects. If you clear your browser's local storage, you will lose session tags and preferences, but the conversation history will remain on the server.
 ## Deployment
 1.  **Build the project:**
     ```bash
@@ -78,4 +74,5 @@ The application will be available at `http://localhost:3000`.
     ```bash
     bun run deploy
     ```
-This command bundles the worker and static assets, binds the Durable Objects, and deploys them to your Cloudflare account. Ensure your environment variables are set as secrets in the production environment.
+This command bundles the worker and static assets, binds the Durable Objects, and deploys them to your Cloudflare account.
+**Important**: Ensure your environment variables (`CF_AI_BASE_URL`, `CF_AI_API_KEY`, `SERPAPI_KEY`) are set as **secrets** in your production Worker environment via the Cloudflare dashboard or `wrangler secret put`.

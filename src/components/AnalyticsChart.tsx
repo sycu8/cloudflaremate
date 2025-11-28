@@ -1,24 +1,51 @@
-import { useState, useEffect } from 'react';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { motion } from 'framer-motion';
+import { useInView } from 'framer-motion';
 import { assistantService } from '@/lib/assistant';
 import type { SessionInfo } from '../../worker/types';
 import { Skeleton } from '@/components/ui/skeleton';
-interface AnalyticsChartProps {
-  sessions: SessionInfo[];
-}
+const RechartsBarChart = React.lazy(() =>
+  import('recharts').then(module => ({
+    default: ({ BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell }: any) => (
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={module.data} margin={{ top: 5, right: 5, left: -25, bottom: 5 }}>
+          <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false} />
+          <YAxis stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false} />
+          <Tooltip
+            cursor={{ fill: 'hsl(var(--accent))' }}
+            contentStyle={{
+              background: 'hsl(var(--background))',
+              border: '1px solid hsl(var(--border))',
+              borderRadius: 'var(--radius)',
+            }}
+          />
+          <Bar dataKey="messages" radius={[4, 4, 0, 0]}>
+            {module.data.map((entry: any, index: number) => (
+              <Cell key={`cell-${index}`} fill={module.colors[index % module.colors.length]} />
+            ))}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    )
+  }))
+);
 interface ChartData {
   name: string;
   messages: number;
 }
 const COLORS = ['hsl(var(--primary))', 'hsl(24, 94%, 50%)', 'hsl(246, 76%, 60%)'];
+interface AnalyticsChartProps {
+  sessions: SessionInfo[];
+}
 export function AnalyticsChart({ sessions }: AnalyticsChartProps) {
   const [data, setData] = useState<ChartData[]>([]);
   const [loading, setLoading] = useState(true);
+  const ref = useRef(null);
+  const isInView = useInView(ref, { once: true });
   useEffect(() => {
     const fetchData = async () => {
       setLoading(true);
-      const topSessions = sessions.slice(0, 10);
+      const topSessions = sessions.slice(0, 5);
       const chartData = await Promise.all(
         topSessions.map(async (session) => {
           const count = await assistantService.getSessionMessageCount(session.id);
@@ -31,45 +58,30 @@ export function AnalyticsChart({ sessions }: AnalyticsChartProps) {
       setData(chartData.filter(d => d.messages > 0));
       setLoading(false);
     };
-    if (sessions.length > 0) {
+    if (isInView && sessions.length > 0) {
       fetchData();
-    } else {
+    } else if (sessions.length === 0) {
       setData([]);
       setLoading(false);
     }
-  }, [sessions]);
-  if (loading) {
-    return <div className="p-3"><Skeleton className="h-32 w-full" /></div>;
-  }
-  if (data.length === 0) {
+  }, [sessions, isInView]);
+  if (sessions.length === 0) {
     return null;
   }
   return (
     <motion.div
+      ref={ref}
       initial={{ opacity: 0, height: 0 }}
       animate={{ opacity: 1, height: 150 }}
       transition={{ duration: 0.5, ease: 'easeInOut' }}
       className="p-2"
     >
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 5, right: 5, left: -25, bottom: 5 }}>
-          <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false} />
-          <YAxis stroke="hsl(var(--muted-foreground))" fontSize={10} tickLine={false} axisLine={false} />
-          <Tooltip
-            cursor={{ fill: 'hsl(var(--accent))' }}
-            contentStyle={{
-              background: 'hsl(var(--background))',
-              border: '1px solid hsl(var(--border))',
-              borderRadius: 'var(--radius)',
-            }}
-          />
-          <Bar dataKey="messages" radius={[4, 4, 0, 0]}>
-            {data.map((entry, index) => (
-              <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-            ))}
-          </Bar>
-        </BarChart>
-      </ResponsiveContainer>
+      <Suspense fallback={<Skeleton className="h-full w-full" />}>
+        {loading && <Skeleton className="h-full w-full" />}
+        {!loading && data.length > 0 && (
+          <RechartsBarChart BarChart={require('recharts').BarChart} Bar={require('recharts').Bar} XAxis={require('recharts').XAxis} YAxis={require('recharts').YAxis} Tooltip={require('recharts').Tooltip} ResponsiveContainer={require('recharts').ResponsiveContainer} Cell={require('recharts').Cell} data={data} colors={COLORS} />
+        )}
+      </Suspense>
     </motion.div>
   );
 }

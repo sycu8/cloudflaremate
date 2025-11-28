@@ -1,6 +1,5 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, Suspense } from 'react';
 import { Bot, Menu } from 'lucide-react';
-import { SessionsPanel } from './SessionsPanel';
 import { ChatWindow } from './ChatWindow';
 import { Composer } from './Composer';
 import { ToolDrawer } from '../ToolDrawer';
@@ -12,7 +11,11 @@ import { assistantService, AppPreferences, MODELS } from '@/lib/assistant';
 import { chatService } from '@/lib/chat';
 import { toast } from 'sonner';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
 import type { SessionInfo, Message, ToolCall } from "../../../worker/types";
+const SessionsPanel = React.lazy(() =>
+  import('./SessionsPanel').then(module => ({ default: module.SessionsPanel }))
+);
 const MemoizedChatWindow = React.memo(ChatWindow);
 interface ChatShellProps {
   onMessagesUpdate?: (messages: Message[]) => void;
@@ -67,9 +70,7 @@ export function ChatShell({ onMessagesUpdate }: ChatShellProps) {
     loadMessages();
   }, [loadMessages]);
   useEffect(() => {
-    if (onMessagesUpdate) {
-      onMessagesUpdate(messages);
-    }
+    onMessagesUpdate?.(messages);
     const isUnsaved = messages.length > 0 && currentSessionId != null && !sessions.some((s) => s.id === currentSessionId);
     setHasUnsavedChanges(isUnsaved);
   }, [messages, sessions, currentSessionId, onMessagesUpdate]);
@@ -194,35 +195,39 @@ export function ChatShell({ onMessagesUpdate }: ChatShellProps) {
     }
   }, []);
   const sessionPanel = useMemo(() =>
-  <SessionsPanel
-    sessions={sessions}
-    currentSessionId={currentSessionId}
-    onNewSession={handleNewSession}
-    onSwitchSession={handleSwitchSession}
-    onDeleteSession={handleDeleteSession}
-    onRenameSession={handleRenameSession}
-    onUpdateTags={handleUpdateTags}
-    onClearAll={handleClearAll}
-    onExportSession={handleExportSession}
-    onShareSession={handleShareSession}
-    onImport={handleImport}
-    hasUnsavedChanges={hasUnsavedChanges}
-    availableTags={prefs.customTags} />,
-  [sessions, currentSessionId, hasUnsavedChanges, prefs.customTags, handleNewSession, handleSwitchSession, handleDeleteSession, handleRenameSession, handleUpdateTags, handleClearAll, handleExportSession, handleShareSession, handleImport]);
+    <SessionsPanel
+      sessions={sessions}
+      currentSessionId={currentSessionId}
+      onNewSession={handleNewSession}
+      onSwitchSession={handleSwitchSession}
+      onDeleteSession={handleDeleteSession}
+      onRenameSession={handleRenameSession}
+      onUpdateTags={handleUpdateTags}
+      onClearAll={handleClearAll}
+      onExportSession={handleExportSession}
+      onShareSession={handleShareSession}
+      onImport={handleImport}
+      hasUnsavedChanges={hasUnsavedChanges}
+      availableTags={prefs.customTags}
+    />,
+    [sessions, currentSessionId, hasUnsavedChanges, prefs.customTags, handleNewSession, handleSwitchSession, handleDeleteSession, handleRenameSession, handleUpdateTags, handleClearAll, handleExportSession, handleShareSession, handleImport]
+  );
   return (
     <>
       <div className="w-full h-full grid grid-cols-1 md:grid-cols-[280px,1fr]">
         {!isMobile && <div className="min-w-[260px]">{sessionPanel}</div>}
-        <div className="flex flex-col h-full bg-background">
+        <div className="flex flex-col h-full bg-background" aria-busy={isProcessing}>
           <header className="p-4 border-b flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               {isMobile &&
-              <Sheet open={isSidebarOpen} onOpenChange={setIsSidebarOpen}>
+                <Sheet open={isSidebarOpen} onOpenChange={setIsSidebarOpen}>
                   <SheetTrigger asChild>
                     <Button variant="ghost" size="icon"><Menu className="w-5 h-5" /></Button>
                   </SheetTrigger>
                   <SheetContent side="left" className="p-0 w-[300px]">
-                    {sessionPanel}
+                    <Suspense fallback={<div className="p-4"><Skeleton className="h-full w-full" /></div>}>
+                      {sessionPanel}
+                    </Suspense>
                   </SheetContent>
                 </Sheet>
               }
@@ -249,13 +254,15 @@ export function ChatShell({ onMessagesUpdate }: ChatShellProps) {
             streamingMessage={streamingMessage}
             isProcessing={isProcessing}
             isLoadingHistory={isLoadingHistory}
-            onToolInspect={(tool) => setSelectedTool(tool)} />
+            onToolInspect={(tool) => setSelectedTool(tool)}
+          />
           <Composer
             input={input}
             setInput={setInput}
             isProcessing={isProcessing}
             onSendMessage={handleSendMessage}
-            onSettingsClick={() => setIsSettingsOpen(true)} />
+            onSettingsClick={() => setIsSettingsOpen(true)}
+          />
         </div>
       </div>
       <SettingsSheet
@@ -265,7 +272,8 @@ export function ChatShell({ onMessagesUpdate }: ChatShellProps) {
           if (!open) setPrefs(assistantService.getPreferences());
         }}
         onImport={handleImport}
-        onExportAll={handleExportAll} />
+        onExportAll={handleExportAll}
+      />
       <ToolDrawer tool={selectedTool} isOpen={!!selectedTool} onClose={() => setSelectedTool(null)} />
     </>
   );

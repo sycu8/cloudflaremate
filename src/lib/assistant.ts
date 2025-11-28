@@ -3,6 +3,7 @@ import { chatService, generateSessionTitle, reconcileMessages, compressContent }
 import type { SessionInfo as BaseSessionInfo, ChatState, Message, ToolCall } from '../../worker/types';
 export type { Message, ToolCall, ChatState } from '../../worker/types';
 const STALE_THRESHOLD = 5 * 60 * 1000; // 5 minutes
+const OFFLINE_QUEUE_KEY = 'whispermate-offline-queue';
 export interface SessionInfo extends BaseSessionInfo {
   tags?: string[];
 }
@@ -25,6 +26,7 @@ const sessionExportSchema = z.object({
   lastActive: z.number(),
   tags: z.array(z.string()).optional(),
   messages: z.array(messageSchema),
+  model: z.string().optional(), // For model compatibility check
 });
 class AssistantService {
   private sessionCache = new Map<string, SessionInfo>();
@@ -38,6 +40,8 @@ class AssistantService {
   constructor() {
     this.loadPreferences();
     this.currentSessionId = chatService.getSessionId();
+    window.addEventListener('online', this.processOfflineQueue.bind(this));
+    this.processOfflineQueue();
   }
   private loadPreferences() {
     try {
@@ -231,6 +235,10 @@ class AssistantService {
       const userMessage: Message = { id: crypto.randomUUID().slice(0, 8), role: 'user', content: message, timestamp: Date.now() };
       const optimisticMessages = [...currentMessages, userMessage];
       this.saveMessagesToLocal(this.currentSessionId!, optimisticMessages);
+      if (!navigator.onLine) {
+        this.queueOfflineMessage(userMessage);
+        return { success: true, error: "You are offline. Message will be sent when you're back online." };
+      }
       const response = await chatService.sendMessage(compressContent(message), model, onChunk);
       if (response.success) {
         const finalState = await chatService.getMessages();
@@ -244,6 +252,30 @@ class AssistantService {
       const message = error instanceof Error ? error.message : 'An unknown error occurred';
       console.error('Failed to send message:', message);
       return { success: false, error: message };
+    }
+  }
+  private queueOfflineMessage(message: Message) {
+    try {
+      const queue = JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || '[]');
+      queue.push({ sessionId: this.currentSessionId, message });
+      localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue));
+    } catch (e) {
+      console.error('Failed to queue offline message:', e);
+    }
+  }
+  private async processOfflineQueue() {
+    if (!navigator.onLine) return;
+    try {
+      const queue = JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || '[]');
+      if (queue.length === 0) return;
+      for (const item of queue) {
+        chatService.switchSession(item.sessionId);
+        await chatService.sendMessage(item.message.content, this.preferences.defaultModel);
+      }
+      localStorage.removeItem(OFFLINE_QUEUE_KEY);
+      chatService.switchSession(this.currentSessionId!);
+    } catch (e) {
+      console.error('Failed to process offline queue:', e);
     }
   }
   async getSessionMessageCount(sessionId: string): Promise<number> {
@@ -268,6 +300,7 @@ class AssistantService {
       lastActive: sessionInfo.lastActive,
       tags: sessionInfo.tags || [],
       messages,
+      model: this.preferences.defaultModel,
     };
   }
   async exportAllSessions(): Promise<string> {
@@ -283,6 +316,9 @@ class AssistantService {
         return { success: false, message: `Invalid format: ${result.error.message}` };
       }
       const imported = result.data;
+      if (imported.model && !MODELS.some(m => m.id === imported.model)) {
+        return { success: false, message: `Model "${imported.model}" is not supported.` };
+      }
       const existing = await chatService.listSessions().then(res => res.data?.find(s => s.id === imported.id));
       if (existing && existing.lastActive > imported.lastActive) {
         return { success: false, message: 'An existing session is newer. Import aborted.' };
@@ -316,5 +352,7 @@ export const assistantService = new AssistantService();
 export const MODELS = [
   { id: 'google-ai-studio/gemini-2.5-flash', name: 'Gemini 2.5 Flash' },
   { id: 'google-ai-studio/gemini-2.5-pro', name: 'Gemini 2.5 Pro' },
+  { id: 'openai/gpt-4o', name: 'GPT-4o' },
+  { id: 'openai/gpt-3.5-turbo', name: 'GPT-3.5 Turbo' },
   { id: 'google-ai-studio/gemini-2.0-flash', name: 'Gemini 2.0 Flash' },
 ];
