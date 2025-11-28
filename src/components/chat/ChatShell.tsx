@@ -10,16 +10,16 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { Switch } from "@/components/ui/switch"
-import { Label } from "@/components/ui/label"
+  SelectValue } from
+"@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { useIsMobile } from '@/hooks/use-mobile';
 import { assistantService } from '@/lib/assistant';
 import { MODELS } from '@/lib/chat';
 import { Toaster, toast } from 'sonner';
-import type { SessionInfo, Message } from '../../../../worker/types';
-export function ChatShell() {
+import type { SessionInfo, Message } from "../../../worker/types";const chatService = { _stub: true, init: (...args: unknown[]): void => {console.warn('chatService.init not implemented', args);}, getValue: <T = unknown,>(key: string): T | undefined => {console.warn('chatService.getValue not implemented', key);return undefined;}, setValue: <T = unknown,>(key: string, value: T): void => {console.warn('chatService.setValue not implemented', key, value);}
+} as const;export function ChatShell() {
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(assistantService.getSessionId());
   const [messages, setMessages] = useState<Message[]>([]);
@@ -30,7 +30,7 @@ export function ChatShell() {
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  // Settings state
+
   const [model, setModel] = useState(MODELS[0].id);
   const [useStreaming, setUseStreaming] = useState(true);
   const isMobile = useIsMobile();
@@ -68,7 +68,7 @@ export function ChatShell() {
     loadMessages();
   }, [loadMessages]);
   useEffect(() => {
-    const isUnsaved = messages.length > 0 && currentSessionId != null && !sessions.some(s => s.id === currentSessionId);
+    const isUnsaved = messages.length > 0 && currentSessionId != null && !sessions.some((s) => s.id === currentSessionId);
     setHasUnsavedChanges(isUnsaved);
   }, [messages, sessions, currentSessionId]);
   const handleSendMessage = async (messageContent: string) => {
@@ -79,7 +79,7 @@ export function ChatShell() {
       id: crypto.randomUUID(),
       role: 'user',
       content: messageContent,
-      timestamp: Date.now(),
+      timestamp: Date.now()
     };
     const newMessages = [...messages, userMessage];
     setMessages(newMessages);
@@ -87,11 +87,11 @@ export function ChatShell() {
       message: messageContent,
       model,
       currentMessages: messages,
-      onChunk: useStreaming ? (chunk) => setStreamingMessage(prev => prev + chunk) : () => {},
+      onChunk: useStreaming ? (chunk) => setStreamingMessage((prev) => prev + chunk) : () => {}
     });
     if (!result.success) {
       toast.error(result.error || 'Failed to get a response.');
-      setMessages(messages); // Revert optimistic update
+      setMessages(messages);
     }
     await loadMessages();
     await loadSessions(true);
@@ -140,18 +140,18 @@ export function ChatShell() {
       toast.error('Failed to clear sessions.');
     }
   };
-  const sessionPanel = (
-    <SessionsPanel
-      sessions={sessions}
-      currentSessionId={currentSessionId}
-      onNewSession={handleNewSession}
-      onSwitchSession={handleSwitchSession}
-      onDeleteSession={handleDeleteSession}
-      onRenameSession={handleRenameSession}
-      onClearAll={handleClearAll}
-      hasUnsavedChanges={hasUnsavedChanges}
-    />
-  );
+  const sessionPanel =
+  <SessionsPanel
+    sessions={sessions}
+    currentSessionId={currentSessionId}
+    onNewSession={handleNewSession}
+    onSwitchSession={handleSwitchSession}
+    onDeleteSession={handleDeleteSession}
+    onRenameSession={handleRenameSession}
+    onClearAll={handleClearAll}
+    hasUnsavedChanges={hasUnsavedChanges} />;
+
+
   return (
     <>
       <div className="w-full h-full grid grid-cols-1 md:grid-cols-[280px,1fr]">
@@ -159,8 +159,8 @@ export function ChatShell() {
         <div className="flex flex-col h-full bg-background">
           <header className="p-4 border-b flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              {isMobile && (
-                <Sheet open={isSidebarOpen} onOpenChange={setIsSidebarOpen}>
+              {isMobile &&
+              <Sheet open={isSidebarOpen} onOpenChange={setIsSidebarOpen}>
                   <SheetTrigger asChild>
                     <Button variant="ghost" size="icon"><Menu className="w-5 h-5" /></Button>
                   </SheetTrigger>
@@ -168,7 +168,7 @@ export function ChatShell() {
                     {sessionPanel}
                   </SheetContent>
                 </Sheet>
-              )}
+              }
               <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[rgb(248,128,24)] to-[rgb(99,102,241)] flex items-center justify-center">
                 <Bot className="w-5 h-5 text-white" />
               </div>
@@ -179,15 +179,15 @@ export function ChatShell() {
             messages={messages}
             streamingMessage={streamingMessage}
             isProcessing={isProcessing}
-            isLoadingHistory={isLoadingHistory}
-          />
+            isLoadingHistory={isLoadingHistory} />
+
           <Composer
             input={input}
             setInput={setInput}
             isProcessing={isProcessing}
             onSendMessage={handleSendMessage}
-            onSettingsClick={() => setIsSettingsOpen(true)}
-          />
+            onSettingsClick={() => setIsSettingsOpen(true)} />
+
         </div>
       </div>
       <Sheet open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
@@ -203,7 +203,7 @@ export function ChatShell() {
                   <SelectValue placeholder="Select a model" />
                 </SelectTrigger>
                 <SelectContent>
-                  {MODELS.map(m => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}
+                  {MODELS.map((m) => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -212,13 +212,13 @@ export function ChatShell() {
               <Switch
                 id="streaming-mode"
                 checked={useStreaming}
-                onCheckedChange={setUseStreaming}
-              />
+                onCheckedChange={setUseStreaming} />
+
             </div>
           </div>
         </SheetContent>
       </Sheet>
       <Toaster richColors />
-    </>
-  );
+    </>);
+
 }

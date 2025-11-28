@@ -6,8 +6,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+  DropdownMenuTrigger } from
+"@/components/ui/dropdown-menu";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,12 +16,12 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+  AlertDialogTitle } from
+"@/components/ui/alert-dialog";
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
-import type { SessionInfo } from '../../../../worker/types';
+import type { SessionInfo } from "../../../worker/types";
 interface SessionsPanelProps {
   sessions: SessionInfo[];
   currentSessionId: string | null;
@@ -37,14 +37,14 @@ const SessionItem = ({
   isActive,
   onSwitch,
   onDelete,
-  onRename,
-}: {
-  session: SessionInfo;
-  isActive: boolean;
-  onSwitch: (id: string) => void;
-  onDelete: (id: string) => void;
-  onRename: (id: string, newTitle: string) => void;
-}) => {
+  onRename
+
+
+
+
+
+
+}: {session: SessionInfo;isActive: boolean;onSwitch: (id: string) => void;onDelete: (id: string) => void;onRename: (id: string, newTitle: string) => void;}) => {
   const [isRenaming, setIsRenaming] = React.useState(false);
   const [title, setTitle] = React.useState(session.title);
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -66,34 +66,34 @@ const SessionItem = ({
         "flex items-center gap-2 p-2 rounded-md cursor-pointer transition-colors group",
         isActive ? "bg-accent text-accent-foreground" : "hover:bg-accent"
       )}
-      onClick={() => !isRenaming && onSwitch(session.id)}
-    >
+      onClick={() => !isRenaming && onSwitch(session.id)}>
+
       <MessageSquare className="w-4 h-4 flex-shrink-0" />
-      {isRenaming ? (
-        <Input
-          ref={inputRef}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          onBlur={handleRename}
-          onKeyDown={(e) => e.key === 'Enter' && handleRename()}
-          className="h-7 text-sm"
-        />
-      ) : (
-        <div className="flex-1 truncate text-sm">
+      {isRenaming ?
+      <Input
+        ref={inputRef}
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        onBlur={handleRename}
+        onKeyDown={(e) => e.key === 'Enter' && handleRename()}
+        className="h-7 text-sm" /> :
+
+
+      <div className="flex-1 truncate text-sm">
           <p className="font-medium truncate">{session.title}</p>
           <p className="text-xs text-muted-foreground">
             {formatDistanceToNow(new Date(session.lastActive), { addSuffix: true })}
           </p>
         </div>
-      )}
+      }
       <div className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center">
-        {isRenaming ? (
-          <>
+        {isRenaming ?
+        <>
             <Button variant="ghost" size="icon" className="w-6 h-6" onClick={handleRename}><Check className="w-4 h-4" /></Button>
             <Button variant="ghost" size="icon" className="w-6 h-6" onClick={() => setIsRenaming(false)}><X className="w-4 h-4" /></Button>
-          </>
-        ) : (
-          <DropdownMenu>
+          </> :
+
+        <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className="w-6 h-6"><MoreHorizontal className="w-4 h-4" /></Button>
             </DropdownMenuTrigger>
@@ -102,10 +102,10 @@ const SessionItem = ({
               <DropdownMenuItem onClick={() => onDelete(session.id)} className="text-destructive"><Trash2 className="w-4 h-4 mr-2" />Delete</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        )}
+        }
       </div>
-    </div>
-  );
+    </div>);
+
 };
 export function SessionsPanel({
   sessions,
@@ -115,7 +115,7 @@ export function SessionsPanel({
   onDeleteSession,
   onRenameSession,
   onClearAll,
-  hasUnsavedChanges,
+  hasUnsavedChanges
 }: SessionsPanelProps) {
   const [isAlertOpen, setIsAlertOpen] = React.useState(false);
   return (
@@ -128,38 +128,38 @@ export function SessionsPanel({
       </div>
       <ScrollArea className="flex-1">
         <div className="p-2 space-y-1">
-          {hasUnsavedChanges && (
-            <div
-              className={cn(
-                "flex items-center gap-2 p-2 rounded-md cursor-pointer transition-colors group",
-                !currentSessionId || !sessions.find(s => s.id === currentSessionId) ? "bg-accent text-accent-foreground" : "hover:bg-accent"
-              )}
-            >
+          {hasUnsavedChanges &&
+          <div
+            className={cn(
+              "flex items-center gap-2 p-2 rounded-md cursor-pointer transition-colors group",
+              !currentSessionId || !sessions.find((s) => s.id === currentSessionId) ? "bg-accent text-accent-foreground" : "hover:bg-accent"
+            )}>
+
               <MessageSquare className="w-4 h-4 flex-shrink-0" />
               <div className="flex-1 truncate text-sm italic text-muted-foreground">
                 <p>New Chat</p>
               </div>
             </div>
+          }
+          {sessions.map((session) =>
+          <SessionItem
+            key={session.id}
+            session={session}
+            isActive={session.id === currentSessionId}
+            onSwitch={onSwitchSession}
+            onDelete={onDeleteSession}
+            onRename={onRenameSession} />
+
           )}
-          {sessions.map((session) => (
-            <SessionItem
-              key={session.id}
-              session={session}
-              isActive={session.id === currentSessionId}
-              onSwitch={onSwitchSession}
-              onDelete={onDeleteSession}
-              onRename={onRenameSession}
-            />
-          ))}
         </div>
       </ScrollArea>
-      {sessions.length > 0 && (
-        <div className="p-3 border-t">
+      {sessions.length > 0 &&
+      <div className="p-3 border-t">
           <Button variant="outline" className="w-full" onClick={() => setIsAlertOpen(true)}>
             <Trash2 className="w-4 h-4 mr-2" /> Clear All
           </Button>
         </div>
-      )}
+      }
       <AlertDialog open={isAlertOpen} onOpenChange={setIsAlertOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -174,6 +174,6 @@ export function SessionsPanel({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
-  );
+    </div>);
+
 }
