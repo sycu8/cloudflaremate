@@ -22,7 +22,7 @@ export function FooterNotice({ messageCount }: FooterNoticeProps) {
             </TooltipTrigger>
             <TooltipContent>
               <p className="max-w-xs">
-                AI requests via Cloudflare AI Gateway are shared and limited. Retry later if throttled.
+                AI request capacity is shared and limited. You may encounter throttling—please retry later.
               </p>
             </TooltipContent>
           </Tooltip>
