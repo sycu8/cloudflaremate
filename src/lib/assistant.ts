@@ -1,12 +1,82 @@
-import { chatService, generateSessionTitle } from '@/lib/chat';
-import type { SessionInfo, ChatState, Message } from '../../worker/types';
+import { z } from 'zod';
+import { chatService, generateSessionTitle, reconcileMessages, compressContent } from '@/lib/chat';
+import type { SessionInfo as BaseSessionInfo, ChatState, Message } from '../../worker/types';
 const STALE_THRESHOLD = 5 * 60 * 1000; // 5 minutes
+export interface SessionInfo extends BaseSessionInfo {
+  tags?: string[];
+}
+export interface AppPreferences {
+  defaultModel: string;
+  useStreaming: boolean;
+  customTags: string[];
+}
+const messageSchema = z.object({
+  id: z.string(),
+  role: z.enum(['user', 'assistant', 'system']),
+  content: z.string(),
+  timestamp: z.number(),
+  toolCalls: z.array(z.any()).optional(),
+});
+const sessionExportSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  createdAt: z.number(),
+  lastActive: z.number(),
+  tags: z.array(z.string()).optional(),
+  messages: z.array(messageSchema),
+});
 class AssistantService {
   private sessionCache = new Map<string, SessionInfo>();
   private currentSessionId: string | null = null;
   private messageCache = new Map<string, { messages: Message[], fetchedAt: number }>();
+  private preferences: AppPreferences = {
+    defaultModel: 'google-ai-studio/gemini-2.5-flash',
+    useStreaming: true,
+    customTags: ['Cloudflare', 'ChatGPT', 'Development'],
+  };
   constructor() {
+    this.loadPreferences();
     this.currentSessionId = chatService.getSessionId();
+  }
+  private loadPreferences() {
+    try {
+      const storedPrefs = localStorage.getItem('whispermate-prefs');
+      if (storedPrefs) {
+        this.preferences = { ...this.preferences, ...JSON.parse(storedPrefs) };
+      }
+    } catch (e) {
+      console.warn('Could not load preferences', e);
+    }
+  }
+  public getPreferences(): AppPreferences {
+    return this.preferences;
+  }
+  public savePreferences(prefs: Partial<AppPreferences>) {
+    this.preferences = { ...this.preferences, ...prefs };
+    try {
+      localStorage.setItem('whispermate-prefs', JSON.stringify(this.preferences));
+    } catch (e) {
+      console.warn('Could not save preferences', e);
+    }
+  }
+  private getSessionTags(sessionId: string): string[] {
+    try {
+      const stored = localStorage.getItem(`session-tags-${sessionId}`);
+      return stored ? JSON.parse(stored) : [];
+    } catch {
+      return [];
+    }
+  }
+  public async updateSessionTags(sessionId: string, tags: string[]): Promise<void> {
+    try {
+      localStorage.setItem(`session-tags-${sessionId}`, JSON.stringify(tags));
+      const session = this.sessionCache.get(sessionId);
+      if (session) {
+        session.tags = tags;
+      }
+    } catch (e) {
+      console.warn('Could not save tags', e);
+    }
   }
   public getSessionId(): string | null {
     return this.currentSessionId;
@@ -47,9 +117,20 @@ class AssistantService {
     }
     throw new Error('Failed to create or ensure session');
   }
-  public switchSession(sessionId: string): void {
+  public async switchSession(sessionId: string): Promise<number> {
     this.currentSessionId = sessionId;
     chatService.switchSession(sessionId);
+    // Conflict resolution
+    const localMessages = this.loadMessagesFromLocal(sessionId);
+    const remoteState = await chatService.getMessages();
+    if (remoteState.success && remoteState.data && localMessages) {
+        const reconciled = reconcileMessages(localMessages, remoteState.data.messages);
+        if (reconciled.length > Math.max(localMessages.length, remoteState.data.messages.length)) {
+            this.saveMessagesToLocal(sessionId, reconciled);
+            return reconciled.length - localMessages.length;
+        }
+    }
+    return 0;
   }
   public newSession(): void {
     this.currentSessionId = crypto.randomUUID();
@@ -62,8 +143,12 @@ class AssistantService {
     const response = await chatService.listSessions();
     if (response.success && response.data) {
       this.sessionCache.clear();
-      response.data.forEach(session => this.sessionCache.set(session.id, session));
-      return response.data.sort((a, b) => b.lastActive - a.lastActive);
+      const sessionsWithTags = response.data.map(session => ({
+        ...session,
+        tags: this.getSessionTags(session.id),
+      }));
+      sessionsWithTags.forEach(session => this.sessionCache.set(session.id, session));
+      return sessionsWithTags.sort((a, b) => b.lastActive - a.lastActive);
     }
     return [];
   }
@@ -74,6 +159,7 @@ class AssistantService {
       this.messageCache.delete(sessionId);
       try {
         localStorage.removeItem(`session-${sessionId}-messages`);
+        localStorage.removeItem(`session-tags-${sessionId}`);
       } catch (e) { console.warn('Failed to remove session from localStorage'); }
       return true;
     }
@@ -85,6 +171,7 @@ class AssistantService {
       this.sessionCache.forEach((_, sessionId) => {
         try {
           localStorage.removeItem(`session-${sessionId}-messages`);
+          localStorage.removeItem(`session-tags-${sessionId}`);
         } catch (e) { console.warn('Failed to remove session from localStorage'); }
       });
       this.sessionCache.clear();
@@ -120,7 +207,7 @@ class AssistantService {
             messages: localMessages,
             sessionId: this.currentSessionId,
             isProcessing: false,
-            model: MODELS[0].id
+            model: this.preferences.defaultModel
         }
     }
     return null;
@@ -140,10 +227,10 @@ class AssistantService {
       if (currentMessages.length === 0) {
         await this.ensureSession(message);
       }
-      const userMessage: Message = { id: crypto.randomUUID(), role: 'user', content: message, timestamp: Date.now() };
+      const userMessage: Message = { id: crypto.randomUUID().slice(0, 8), role: 'user', content: message, timestamp: Date.now() };
       const optimisticMessages = [...currentMessages, userMessage];
       this.saveMessagesToLocal(this.currentSessionId!, optimisticMessages);
-      const response = await chatService.sendMessage(message, model, onChunk);
+      const response = await chatService.sendMessage(compressContent(message), model, onChunk);
       if (response.success) {
         const finalState = await chatService.getMessages();
         if (finalState.success && finalState.data) {
@@ -163,14 +250,13 @@ class AssistantService {
     if (cached) return cached.messages.length;
     const local = this.loadMessagesFromLocal(sessionId);
     if (local) return local.length;
-    // This could be slow if called for many sessions, but it's a fallback.
     const originalSession = chatService.getSessionId();
     chatService.switchSession(sessionId);
     const state = await chatService.getMessages();
     chatService.switchSession(originalSession);
     return state.data?.messages.length || 0;
   }
-  async exportData(sessionId: string): Promise<Record<string, unknown> | null> {
+  async exportSession(sessionId: string): Promise<Record<string, unknown> | null> {
     const sessionInfo = this.sessionCache.get(sessionId);
     const messages = (await this.getMessagesForExport(sessionId)) || [];
     if (!sessionInfo) return null;
@@ -179,8 +265,39 @@ class AssistantService {
       title: sessionInfo.title,
       createdAt: sessionInfo.createdAt,
       lastActive: sessionInfo.lastActive,
+      tags: sessionInfo.tags || [],
       messages,
     };
+  }
+  async exportAllSessions(): Promise<string> {
+    const allSessions = await this.listSessions(true);
+    const exportData = await Promise.all(allSessions.map(s => this.exportSession(s.id)));
+    return JSON.stringify(exportData.filter(Boolean), null, 2);
+  }
+  async importSession(fileContent: string): Promise<{ success: boolean; message: string; }> {
+    try {
+      const data = JSON.parse(fileContent);
+      const result = sessionExportSchema.safeParse(data);
+      if (!result.success) {
+        return { success: false, message: `Invalid format: ${result.error.message}` };
+      }
+      const imported = result.data;
+      const existing = await chatService.listSessions().then(res => res.data?.find(s => s.id === imported.id));
+      if (existing && existing.lastActive > imported.lastActive) {
+        return { success: false, message: 'An existing session is newer. Import aborted.' };
+      }
+      if (!existing) {
+        await chatService.createSession(imported.title, imported.id);
+      } else {
+        await chatService.updateSessionTitle(imported.id, imported.title);
+      }
+      await this.updateSessionTags(imported.id, imported.tags || []);
+      this.saveMessagesToLocal(imported.id, imported.messages);
+      await this.listSessions(true);
+      return { success: true, message: `Session "${imported.title}" imported.` };
+    } catch (e) {
+      return { success: false, message: 'Failed to parse JSON file.' };
+    }
   }
   private async getMessagesForExport(sessionId: string): Promise<Message[] | null> {
     const cached = this.messageCache.get(sessionId);

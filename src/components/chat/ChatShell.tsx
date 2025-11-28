@@ -1,25 +1,18 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Bot, Menu } from 'lucide-react';
 import { SessionsPanel } from './SessionsPanel';
 import { ChatWindow } from './ChatWindow';
 import { Composer } from './Composer';
 import { ToolDrawer } from '../ToolDrawer';
+import { SettingsSheet } from '../SettingsSheet';
 import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
+import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { assistantService, MODELS } from '@/lib/assistant';
+import { assistantService, AppPreferences } from '@/lib/assistant';
 import { chatService } from '@/lib/chat';
 import { Toaster, toast } from 'sonner';
-import type { SessionInfo, Message, ToolCall } from "../../../worker/types";
+import type { SessionInfo, Message, ToolCall } from "@/lib/assistant";
+const MemoizedChatWindow = React.memo(ChatWindow);
 export function ChatShell() {
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(assistantService.getSessionId());
@@ -32,8 +25,7 @@ export function ChatShell() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [selectedTool, setSelectedTool] = useState<ToolCall | null>(null);
-  const [model, setModel] = useState(MODELS[0].id);
-  const [useStreaming, setUseStreaming] = useState(true);
+  const [prefs, setPrefs] = useState<AppPreferences>(assistantService.getPreferences());
   const isMobile = useIsMobile();
   const loadSessions = useCallback(async (forceRefresh = false) => {
     try {
@@ -53,7 +45,6 @@ export function ChatShell() {
     try {
       const chatState = await assistantService.getMessages();
       setMessages(chatState?.messages || []);
-      if (chatState?.model) setModel(chatState.model);
     } catch (error) {
       toast.error('Failed to load messages for this session.');
       setMessages([]);
@@ -63,7 +54,8 @@ export function ChatShell() {
   }, [currentSessionId]);
   useEffect(() => {
     loadSessions();
-  }, [loadSessions]);
+    setPrefs(assistantService.getPreferences());
+  }, []);
   useEffect(() => {
     loadMessages();
   }, [loadMessages]);
@@ -80,13 +72,13 @@ export function ChatShell() {
     setMessages(prev => [...prev, userMessage]);
     const result = await assistantService.sendMessage({
       message: messageContent,
-      model,
+      model: prefs.defaultModel,
       currentMessages,
-      onChunk: useStreaming ? (chunk) => setStreamingMessage((prev) => prev + chunk) : () => {},
+      onChunk: prefs.useStreaming ? (chunk) => setStreamingMessage((prev) => prev + chunk) : () => {},
     });
     if (!result.success) {
       toast.error(result.error || 'Failed to get a response.');
-      setMessages(currentMessages); // Revert optimistic update
+      setMessages(currentMessages);
     }
     await loadMessages();
     await loadSessions(true);
@@ -99,8 +91,11 @@ export function ChatShell() {
     setMessages([]);
     setIsSidebarOpen(false);
   };
-  const handleSwitchSession = (id: string) => {
-    assistantService.switchSession(id);
+  const handleSwitchSession = async (id: string) => {
+    const conflicts = await assistantService.switchSession(id);
+    if (conflicts > 0) {
+        toast.info(`${conflicts} message(s) synced from another device.`);
+    }
     setCurrentSessionId(id);
     setIsSidebarOpen(false);
   };
@@ -125,6 +120,10 @@ export function ChatShell() {
       toast.error("Failed to rename session");
     }
   };
+  const handleUpdateTags = async (id: string, tags: string[]) => {
+    await assistantService.updateSessionTags(id, tags);
+    await loadSessions(true);
+  };
   const handleClearAll = async () => {
     const success = await assistantService.clearAllSessions();
     if (success) {
@@ -136,20 +135,37 @@ export function ChatShell() {
     }
   };
   const handleExportSession = async (sessionId: string) => {
-    const data = await assistantService.exportData(sessionId);
+    const data = await assistantService.exportSession(sessionId);
     if (data) {
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${data.title || 'session'}.json`;
-      document.body.appendChild(a);
+      a.download = `${(data.title as string) || 'session'}.json`;
       a.click();
-      document.body.removeChild(a);
       URL.revokeObjectURL(url);
       toast.success('Session exported.');
     } else {
       toast.error('Failed to export session.');
+    }
+  };
+  const handleExportAll = async () => {
+    const json = await assistantService.exportAllSessions();
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `whispermate_sessions_${new Date().toISOString()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success('All sessions exported.');
+  };
+  const handleImport = async (file: File) => {
+    const content = await file.text();
+    const result = await assistantService.importSession(content);
+    toast[result.success ? 'success' : 'error'](result.message);
+    if (result.success) {
+        await loadSessions(true);
     }
   };
   const handleShareSession = (sessionId: string) => {
@@ -157,7 +173,7 @@ export function ChatShell() {
     navigator.clipboard.writeText(url);
     toast.success('Share link copied to clipboard!');
   };
-  const sessionPanel = (
+  const sessionPanel = useMemo(() => (
     <SessionsPanel
       sessions={sessions}
       currentSessionId={currentSessionId}
@@ -165,12 +181,15 @@ export function ChatShell() {
       onSwitchSession={handleSwitchSession}
       onDeleteSession={handleDeleteSession}
       onRenameSession={handleRenameSession}
+      onUpdateTags={handleUpdateTags}
       onClearAll={handleClearAll}
       onExportSession={handleExportSession}
       onShareSession={handleShareSession}
+      onImport={handleImport}
       hasUnsavedChanges={hasUnsavedChanges}
+      availableTags={prefs.customTags}
     />
-  );
+  ), [sessions, currentSessionId, hasUnsavedChanges, prefs.customTags]);
   return (
     <>
       <div className="w-full h-full grid grid-cols-1 md:grid-cols-[280px,1fr]">
@@ -194,7 +213,7 @@ export function ChatShell() {
               <h2 className="font-semibold text-lg">WhisperMate</h2>
             </div>
           </header>
-          <ChatWindow
+          <MemoizedChatWindow
             messages={messages}
             streamingMessage={streamingMessage}
             isProcessing={isProcessing}
@@ -210,34 +229,15 @@ export function ChatShell() {
           />
         </div>
       </div>
-      <Sheet open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
-        <SheetContent>
-          <SheetHeader>
-            <SheetTitle>Settings</SheetTitle>
-          </SheetHeader>
-          <div className="py-4 space-y-6">
-            <div className="space-y-2">
-              <Label>AI Model</Label>
-              <Select value={model} onValueChange={setModel}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select a model" />
-                </SelectTrigger>
-                <SelectContent>
-                  {MODELS.map((m) => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex items-center justify-between">
-              <Label htmlFor="streaming-mode">Streaming Mode</Label>
-              <Switch
-                id="streaming-mode"
-                checked={useStreaming}
-                onCheckedChange={setUseStreaming}
-              />
-            </div>
-          </div>
-        </SheetContent>
-      </Sheet>
+      <SettingsSheet
+        isOpen={isSettingsOpen}
+        onOpenChange={(open) => {
+          setIsSettingsOpen(open);
+          if (!open) setPrefs(assistantService.getPreferences());
+        }}
+        onImport={handleImport}
+        onExportAll={handleExportAll}
+      />
       <ToolDrawer tool={selectedTool} isOpen={!!selectedTool} onClose={() => setSelectedTool(null)} />
       <Toaster richColors position="top-center" />
     </>

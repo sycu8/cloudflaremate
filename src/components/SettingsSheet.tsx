@@ -21,8 +21,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { X } from 'lucide-react';
 import { toast } from 'sonner';
-import { assistantService, AppPreferences } from '@/lib/assistant';
-import { MODELS } from '@/lib/chat';
+import { assistantService, AppPreferences, MODELS } from '@/lib/assistant';
 interface SettingsSheetProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
@@ -44,14 +43,9 @@ export function SettingsSheet({ isOpen, onOpenChange, onImport, onExportAll }: S
     onOpenChange(false);
   };
   const handleAddTag = () => {
-    const trimmedTag = newTag.trim();
-    if (trimmedTag && !prefs.customTags.includes(trimmedTag) && trimmedTag.length <= 20) {
-      setPrefs(p => ({ ...p, customTags: [...p.customTags, trimmedTag] }));
+    if (newTag && !prefs.customTags.includes(newTag)) {
+      setPrefs(p => ({ ...p, customTags: [...p.customTags, newTag] }));
       setNewTag('');
-    } else if (trimmedTag.length > 20) {
-      toast.error("Tag can't be longer than 20 characters.");
-    } else if (prefs.customTags.includes(trimmedTag)) {
-      toast.warning("Tag already exists.");
     }
   };
   const handleRemoveTag = (tagToRemove: string) => {
@@ -68,7 +62,7 @@ export function SettingsSheet({ isOpen, onOpenChange, onImport, onExportAll }: S
     <Sheet open={isOpen} onOpenChange={onOpenChange}>
       <SheetContent>
         <SheetHeader>
-          <SheetTitle>CloudflareMate Settings</SheetTitle>
+          <SheetTitle>Application Settings</SheetTitle>
           <SheetDescription>
             Manage your preferences and session data.
           </SheetDescription>
