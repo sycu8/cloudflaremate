@@ -11,7 +11,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { assistantService, AppPreferences } from '@/lib/assistant';
 import { chatService } from '@/lib/chat';
 import { Toaster, toast } from 'sonner';
-import type { SessionInfo, Message, ToolCall } from '../../worker/types';
+import type { SessionInfo, Message, ToolCall } from "../../../worker/types";
 const MemoizedChatWindow = React.memo(ChatWindow);
 export function ChatShell() {
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
