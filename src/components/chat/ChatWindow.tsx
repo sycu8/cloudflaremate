@@ -48,13 +48,15 @@ const MessageBubble = ({ msg, onToolInspect }: { msg: Message; onToolInspect: (t
     >
       {!isUser && <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center flex-shrink-0"><Bot className="w-5 h-5" /></div>}
       <div
-        className={`max-w-[85%] p-3 rounded-2xl transition-transform hover:scale-[1.02] ${
+        className={`max-w-[85%] p-3 rounded-2xl transition-transform hover:scale-[1.02] flex flex-col ${
           isUser
             ? 'bg-primary text-primary-foreground rounded-br-lg'
             : 'bg-muted rounded-bl-lg'
         }`}
       >
-        <p className="whitespace-pre-wrap text-base">{msg.content}</p>
+        <div className="overflow-y-auto max-h-96">
+          <p className="whitespace-pre-wrap text-base">{msg.content}</p>
+        </div>
         {msg.toolCalls && msg.toolCalls.length > 0 && <ToolCallDisplay toolCalls={msg.toolCalls} onToolInspect={onToolInspect} />}
         <div className={`mt-2 text-right ${isUser ? 'text-primary-foreground/70' : ''}`}>
           <FormattedTime timestamp={msg.timestamp} />
@@ -92,7 +94,10 @@ export function ChatWindow({ messages, streamingMessage, isProcessing, isLoading
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+      scrollRef.current.scrollTo({
+        top: scrollRef.current.scrollHeight,
+        behavior: 'smooth',
+      });
     }
   }, [messages, streamingMessage]);
   return (
